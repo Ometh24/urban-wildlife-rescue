@@ -1,4 +1,4 @@
-package model1;
+package model;
 
 public abstract class Animal {
     private String animalType;
