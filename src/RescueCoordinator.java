@@ -1,0 +1,511 @@
+import model.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Scanner;
+
+public class RescueCoordinator {
+    private static final String[] ANIMAL_CATEGORIES = {"Bird", "Reptile", "Mammal"};
+    private static final String[] EQUIPMENT_OPTIONS =
+            {"Climbing equipment", "Animal carrier", "Net", "Ladder"};
+    private static final String[] SKILL_OPTIONS =
+            {"Climbing", "Animal handling", "First aid", "Venomous animal handling"};
+
+    private IncidentManager incidentManager;
+    private Scanner scanner;
+    private int nextEquipmentNumber;
+
+    public RescueCoordinator() {
+        incidentManager = new IncidentManager();
+        scanner = new Scanner(System.in);
+        nextEquipmentNumber = 1;
+        loadSampleData();   // temporary: the CSV files will replace this later
+    }
+
+    // ================= menus =================
+
+    public void startConsoleUI() {
+        boolean running = true;
+        while (running) {
+            System.out.println();
+            System.out.println("=== Urban Wildlife Rescue System ===");
+            System.out.println("1. Reporter");
+            System.out.println("2. Rescue Coordinator");
+            System.out.println("3. Rescue Team");
+            System.out.println("0. Exit");
+            int choice = readInt("Choose your role: ", 0, 3);
+            if (choice == 1) {
+                reporterMenu();
+            } else if (choice == 2) {
+                coordinatorMenu();
+            } else if (choice == 3) {
+                rescueTeamMenu();
+            } else {
+                running = false;
+            }
+        }
+        System.out.println("Goodbye.");
+    }
+
+    private void reporterMenu() {
+        boolean back = false;
+        while (!back) {
+            System.out.println();
+            System.out.println("--- Reporter ---");
+            System.out.println("1. Report an incident");
+            System.out.println("0. Back");
+            int choice = readInt("Choose: ", 0, 1);
+            if (choice == 1) {
+                handleReportIncident();
+            } else {
+                back = true;
+            }
+        }
+    }
+
+    private void coordinatorMenu() {
+        boolean back = false;
+        while (!back) {
+            System.out.println();
+            System.out.println("--- Rescue Coordinator ---");
+            System.out.println("1. View incidents");
+            System.out.println("2. Assign a rescue team");
+            System.out.println("3. Register a rescue team");
+            System.out.println("4. Generate rescue report");
+            System.out.println("0. Back");
+            int choice = readInt("Choose: ", 0, 4);
+            if (choice == 1) {
+                handleViewIncidents();
+            } else if (choice == 2) {
+                handleAssignTeam();
+            } else if (choice == 3) {
+                handleRegisterTeam();
+            } else if (choice == 4) {
+                handleGenerateReport();
+            } else {
+                back = true;
+            }
+        }
+    }
+
+    private void rescueTeamMenu() {
+        boolean back = false;
+        while (!back) {
+            System.out.println();
+            System.out.println("--- Rescue Team ---");
+            System.out.println("1. Update an incident status");
+            System.out.println("0. Back");
+            int choice = readInt("Choose: ", 0, 1);
+            if (choice == 1) {
+                handleUpdateStatus();
+            } else {
+                back = true;
+            }
+        }
+    }
+
+    // ================= use cases =================
+
+    // Report Incident
+    private void handleReportIncident() {
+        System.out.println();
+        System.out.println("--- Report an incident ---");
+        System.out.println("Animal type: 1. Bird   2. Reptile   3. Mammal");
+        int typeChoice = readInt("Choose animal type: ", 1, 3);
+
+        String animalType;
+        String flagQuestion;
+        if (typeChoice == 1) {
+            animalType = "Bird";
+            flagQuestion = "Can the bird fly? (y/n): ";
+        } else if (typeChoice == 2) {
+            animalType = "Reptile";
+            flagQuestion = "Is the reptile venomous? (y/n): ";
+        } else {
+            animalType = "Mammal";
+            flagQuestion = "Does the mammal need sedation? (y/n): ";
+        }
+
+        String species = readLine("Species or notes (optional, e.g. owl, brown, injured wing): ");
+        if (species.isEmpty()) {
+            species = "Not specified";
+        }
+        boolean animalFlag = readYesNo(flagQuestion);
+
+        System.out.println("Condition: 1. Injured   2. Trapped   3. Displaced   4. Abandoned");
+        int conditionChoice = readInt("Choose condition: ", 1, 4);
+        String condition = conditionName(conditionChoice);
+
+        String location = readNonEmpty("Approximate location: ");
+        int count = readInt("Number of animals (1-50): ", 1, 50);
+        boolean danger = readYesNo("Is there immediate danger? (y/n): ");
+        System.out.println("What might the rescue need? (press Enter if you are not sure)");
+        List<String> chosenRequirements = readChoices(EQUIPMENT_OPTIONS, true);
+        String requirements = "None";
+        if (!chosenRequirements.isEmpty()) {
+            requirements = String.join(", ", chosenRequirements);
+        }
+        String contact = readNonEmpty("Your contact details: ");
+
+        Map<String, String> details = new HashMap<>();
+        details.put("animalType", animalType);
+        details.put("species", species);
+        details.put("animalFlag", String.valueOf(animalFlag));
+        details.put("condition", condition);
+        details.put("location", location);
+        details.put("count", String.valueOf(count));
+        details.put("danger", String.valueOf(danger));
+        details.put("requirements", requirements);
+        details.put("contact", contact);
+
+        RescueIncident incident = incidentManager.createIncident(details);
+        System.out.println();
+        System.out.println("Incident reported. Your incident ID is " + incident.getIncidentID());
+        System.out.println("Priority: " + incident.getPriorityCategory()
+                + " (score " + incident.getPriorityScore() + ")");
+    }
+
+    // View Incident
+    private void handleViewIncidents() {
+        List<RescueIncident> list = incidentManager.getIncidentsSortedByPriority();
+        if (list.isEmpty()) {
+            System.out.println("No incidents have been reported yet.");
+            return;
+        }
+        System.out.println();
+        System.out.println("--- Incidents (highest priority first) ---");
+        for (int i = 0; i < list.size(); i++) {
+            RescueIncident inc = list.get(i);
+            System.out.println((i + 1) + ". " + inc.getIncidentID() + " | "
+                    + inc.getPriorityCategory() + " (" + inc.getPriorityScore() + ") | "
+                    + inc.getAnimal().getAnimalType() + " | " + inc.getStatus());
+        }
+        String id = readLine("Enter an incident ID to see its details (or press Enter to go back): ");
+        if (id.isEmpty()) {
+            return;
+        }
+        RescueIncident incident = incidentManager.findIncident(id);
+        if (incident == null) {
+            System.out.println("No incident with that ID.");
+        } else {
+            printDetails(incident);
+        }
+    }
+
+    // Assign Rescue Team (includes Search Available Teams)
+    private void handleAssignTeam() {
+        List<RescueIncident> sorted = incidentManager.getIncidentsSortedByPriority();
+        List<RescueIncident> pending = new ArrayList<>();
+        for (int i = 0; i < sorted.size(); i++) {
+            if (sorted.get(i).getStatus().equals("Pending Assignment")) {
+                pending.add(sorted.get(i));
+            }
+        }
+        if (pending.isEmpty()) {
+            System.out.println("There are no incidents waiting for assignment.");
+            return;
+        }
+        System.out.println();
+        System.out.println("--- Incidents waiting for assignment ---");
+        for (int i = 0; i < pending.size(); i++) {
+            System.out.println((i + 1) + ". " + pending.get(i));
+        }
+        int choice = readInt("Choose an incident (0 to cancel): ", 0, pending.size());
+        if (choice == 0) {
+            return;
+        }
+        RescueIncident incident = pending.get(choice - 1);
+
+        List<RescueTeam> suitable = incidentManager.findSuitableTeams(incident);
+        if (suitable.isEmpty()) {
+            System.out.println("No suitable team is available. "
+                    + incident.getIncidentID() + " stays in Pending Assignment.");
+            return;
+        }
+        System.out.println("Suitable teams (least busy first):");
+        for (int i = 0; i < suitable.size(); i++) {
+            RescueTeam t = suitable.get(i);
+            System.out.println((i + 1) + ". " + t.getTeamID() + " - " + t.getTeamName()
+                    + " (workload " + t.getCurrentWorkload() + "/" + t.getMaxSimultaneousIncidents() + ")");
+        }
+        int teamChoice = readInt("Choose a team (0 to cancel): ", 0, suitable.size());
+        if (teamChoice == 0) {
+            return;
+        }
+        RescueTeam team = suitable.get(teamChoice - 1);
+        boolean ok = incidentManager.assignTeamToIncident(incident.getIncidentID(), team.getTeamID());
+        if (ok) {
+            System.out.println(team.getTeamName() + " has been assigned to " + incident.getIncidentID() + ".");
+        } else {
+            System.out.println("The team could not be assigned.");
+        }
+    }
+
+    // Register Rescue Team
+    private void handleRegisterTeam() {
+        System.out.println();
+        System.out.println("--- Register a rescue team ---");
+        String id;
+        while (true) {
+            id = readNonEmpty("Team ID (e.g. T04): ");
+            if (incidentManager.findTeam(id) == null) {
+                break;
+            }
+            System.out.println("That team ID already exists. Please use a different one.");
+        }
+        String name = readNonEmpty("Team name: ");
+        int max = readInt("Maximum simultaneous incidents (1-10): ", 1, 10);
+        RescueTeam team = new RescueTeam(id, name, max);
+
+        List<String> members = readMembers();
+        for (int i = 0; i < members.size(); i++) {
+            team.addMember(members.get(i));
+        }
+
+        System.out.println("Animal categories this team can handle:");
+        List<String> categories = readChoices(ANIMAL_CATEGORIES, false);
+        for (int i = 0; i < categories.size(); i++) {
+            team.addAnimalCategory(categories.get(i));
+        }
+
+        System.out.println("Rescue skills (press Enter to skip):");
+        List<String> skills = readChoices(SKILL_OPTIONS, true);
+        for (int i = 0; i < skills.size(); i++) {
+            team.addSkill(skills.get(i));
+        }
+
+        System.out.println("Equipment the team has (press Enter to skip):");
+        List<String> equipment = readChoices(EQUIPMENT_OPTIONS, true);
+        for (int i = 0; i < equipment.size(); i++) {
+            String equipmentID = String.format("EQ-%03d", nextEquipmentNumber);
+            nextEquipmentNumber++;
+            team.addEquipment(new Equipment(equipmentID, equipment.get(i), "General"));
+        }
+
+        incidentManager.registerTeam(team);
+        System.out.println("Team " + team.getTeamID() + " (" + team.getTeamName()
+                + ") registered with status " + team.getStatus() + ".");
+    }
+
+    // Generate Rescue Report
+    private void handleGenerateReport() {
+        System.out.println();
+        System.out.print(incidentManager.generateRescueReport());
+    }
+
+    // Update Incident Status
+    private void handleUpdateStatus() {
+        String teamID = readNonEmpty("Enter your team ID: ");
+        RescueTeam team = incidentManager.findTeam(teamID);
+        if (team == null) {
+            System.out.println("No team with that ID.");
+            return;
+        }
+        List<RescueIncident> mine = new ArrayList<>();
+        List<RescueIncident> all = incidentManager.getIncidents();
+        for (int i = 0; i < all.size(); i++) {
+            RescueIncident inc = all.get(i);
+            if (inc.getAssignedTeam() != null
+                    && inc.getAssignedTeam().getTeamID().equals(team.getTeamID())
+                    && !inc.getStatus().equals("Completed")) {
+                mine.add(inc);
+            }
+        }
+        if (mine.isEmpty()) {
+            System.out.println("You have no assigned incidents.");
+            return;
+        }
+        System.out.println();
+        System.out.println("--- Your assigned incidents ---");
+        for (int i = 0; i < mine.size(); i++) {
+            System.out.println((i + 1) + ". " + mine.get(i));
+        }
+        int choice = readInt("Choose an incident (0 to cancel): ", 0, mine.size());
+        if (choice == 0) {
+            return;
+        }
+        RescueIncident incident = mine.get(choice - 1);
+        System.out.println("New status: 1. In Progress   2. Completed");
+        int statusChoice = readInt("Choose status: ", 1, 2);
+        String newStatus = (statusChoice == 1) ? "In Progress" : "Completed";
+
+        boolean ok = incidentManager.updateIncidentStatus(incident.getIncidentID(), newStatus);
+        if (ok) {
+            System.out.println(incident.getIncidentID() + " is now " + newStatus + ".");
+        } else {
+            System.out.println("The status could not be updated.");
+        }
+    }
+
+    // ================= small helpers =================
+
+    private void printDetails(RescueIncident inc) {
+        String team = (inc.getAssignedTeam() == null) ? "none" : inc.getAssignedTeam().getTeamName();
+        System.out.println();
+        System.out.println("Incident ID:          " + inc.getIncidentID());
+        System.out.println("Animal:               " + inc.getAnimal().getAnimalType()
+                + " (" + inc.getAnimal().getSpeciesCategory() + ")");
+        System.out.println("Condition:            " + inc.getCondition());
+        System.out.println("Location:             " + inc.getLocation());
+        System.out.println("Number of animals:    " + inc.getNumberCount());
+        System.out.println("Immediate danger:     " + (inc.isImmediateDanger() ? "Yes" : "No"));
+        System.out.println("Special requirements: " + inc.getSpecialRequirements());
+        System.out.println("Reporter contact:     " + inc.getReporterContact());
+        System.out.println("Priority:             " + inc.getPriorityCategory()
+                + " (score " + inc.getPriorityScore() + ")");
+        System.out.println("Status:               " + inc.getStatus());
+        System.out.println("Assigned team:        " + team);
+    }
+
+    private String conditionName(int choice) {
+        if (choice == 1) {
+            return "Injured";
+        } else if (choice == 2) {
+            return "Trapped";
+        } else if (choice == 3) {
+            return "Displaced";
+        }
+        return "Abandoned";
+    }
+
+    // reads a line of text from the keyboard
+    private String readLine(String prompt) {
+        System.out.print(prompt);
+        return scanner.nextLine().trim();
+    }
+
+    // keeps asking until the user types something
+    private String readNonEmpty(String prompt) {
+        while (true) {
+            String text = readLine(prompt);
+            if (!text.isEmpty()) {
+                return text;
+            }
+            System.out.println("This cannot be empty.");
+        }
+    }
+
+    // keeps asking until the user types a whole number between min and max
+    private int readInt(String prompt, int min, int max) {
+        while (true) {
+            String text = readLine(prompt);
+            if (!isNumber(text)) {
+                System.out.println("Please enter a number.");
+            } else {
+                int value = Integer.parseInt(text);
+                if (value < min || value > max) {
+                    System.out.println("Please enter a number from " + min + " to " + max + ".");
+                } else {
+                    return value;
+                }
+            }
+        }
+    }
+
+    private boolean isNumber(String text) {
+        if (text.isEmpty() || text.length() > 9) {
+            return false;
+        }
+        for (int i = 0; i < text.length(); i++) {
+            if (!Character.isDigit(text.charAt(i))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean readYesNo(String prompt) {
+        while (true) {
+            String text = readLine(prompt);
+            if (text.equalsIgnoreCase("y") || text.equalsIgnoreCase("yes")) {
+                return true;
+            } else if (text.equalsIgnoreCase("n") || text.equalsIgnoreCase("no")) {
+                return false;
+            }
+            System.out.println("Please type y or n.");
+        }
+    }
+
+    // "Kamal, Nuwan" -> ["Kamal", "Nuwan"]
+    private List<String> splitList(String text) {
+        List<String> result = new ArrayList<>();
+        String[] parts = text.split(",");
+        for (int i = 0; i < parts.length; i++) {
+            String item = parts[i].trim();
+            if (!item.isEmpty()) {
+                result.add(item);
+            }
+        }
+        return result;
+    }
+
+    // at least one member name is required
+    private List<String> readMembers() {
+        while (true) {
+            List<String> names = splitList(readLine("Team members (names, comma separated): "));
+            if (!names.isEmpty()) {
+                return names;
+            }
+            System.out.println("A team needs at least one member.");
+        }
+    }
+
+    // shows a numbered list and lets the user pick one or more, e.g. 1,3
+    private List<String> readChoices(String[] options, boolean allowEmpty) {
+        for (int i = 0; i < options.length; i++) {
+            System.out.println("  " + (i + 1) + ". " + options[i]);
+        }
+        while (true) {
+            String text = readLine("Enter numbers separated by commas (e.g. 1,3)"
+                    + (allowEmpty ? ", or press Enter for none: " : ": "));
+            List<String> chosen = new ArrayList<>();
+            boolean valid = true;
+            if (text.isEmpty()) {
+                valid = allowEmpty;
+            } else {
+                String[] parts = text.split(",");
+                for (int i = 0; i < parts.length; i++) {
+                    String part = parts[i].trim();
+                    if (!isNumber(part)) {
+                        valid = false;
+                    } else {
+                        int number = Integer.parseInt(part);
+                        if (number < 1 || number > options.length) {
+                            valid = false;
+                        } else if (!chosen.contains(options[number - 1])) {
+                            chosen.add(options[number - 1]);   // ignore repeats like 1,1
+                        }
+                    }
+                }
+            }
+            if (valid) {
+                return chosen;
+            }
+            System.out.println("Please enter valid numbers from 1 to " + options.length + ", separated by commas.");
+        }
+    }
+
+    // ================= temporary sample data =================
+
+    private void loadSampleData() {
+        RescueTeam t1 = new RescueTeam("T01", "Wing Rescue", 2);
+        t1.addAnimalCategory("Bird");
+        t1.addSkill("Climbing");
+        t1.addEquipment(new Equipment("E01", "Ladder", "Climbing"));
+
+        RescueTeam t2 = new RescueTeam("T02", "Roof Rescue", 3);
+        t2.addAnimalCategory("Bird");
+        t2.addAnimalCategory("Reptile");
+        t2.addEquipment(new Equipment("E02", "Ladder", "Climbing"));
+        t2.addEquipment(new Equipment("E03", "Climbing equipment", "Climbing"));
+
+        RescueTeam t3 = new RescueTeam("T03", "Ground Rescue", 2);
+        t3.addAnimalCategory("Mammal");
+        t3.addEquipment(new Equipment("E04", "Animal carrier", "Transport"));
+
+        incidentManager.registerTeam(t1);
+        incidentManager.registerTeam(t2);
+        incidentManager.registerTeam(t3);
+    }
+}
