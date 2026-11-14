@@ -23,7 +23,7 @@ public class RescueCoordinator {
         loadSampleData();   // temporary: the CSV files will replace this later
     }
 
-    // ================= menus =================
+    //menus
 
     public void startConsoleUI() {
         boolean running = true;
@@ -105,7 +105,7 @@ public class RescueCoordinator {
         }
     }
 
-    // ================= use cases =================
+    // use cases
 
     // Report Incident
     private void handleReportIncident() {
@@ -338,7 +338,7 @@ public class RescueCoordinator {
         }
     }
 
-    // ================= small helpers =================
+    //small helpers
 
     private void printDetails(RescueIncident inc) {
         String team = (inc.getAssignedTeam() == null) ? "none" : inc.getAssignedTeam().getTeamName();
@@ -486,26 +486,76 @@ public class RescueCoordinator {
         }
     }
 
-    // ================= temporary sample data =================
+    // temporary sample data
+
+        private RescueTeam makeTeam(String id, String name, int max, String[] members,
+                                String[] categories, String[] skills, String[] equipment) {
+        RescueTeam team = new RescueTeam(id, name, max);
+        for (int i = 0; i < members.length; i++) {
+            team.addMember(members[i]);
+        }
+        for (int i = 0; i < categories.length; i++) {
+            team.addAnimalCategory(categories[i]);
+        }
+        for (int i = 0; i < skills.length; i++) {
+            team.addSkill(skills[i]);
+        }
+        for (int i = 0; i < equipment.length; i++) {
+            String equipmentID = String.format("EQ-%03d", nextEquipmentNumber);
+            nextEquipmentNumber++;
+            team.addEquipment(new Equipment(equipmentID, equipment[i], "General"));
+        }
+        incidentManager.registerTeam(team);
+        return team;
+    }
 
     private void loadSampleData() {
-        RescueTeam t1 = new RescueTeam("T01", "Wing Rescue", 2);
-        t1.addAnimalCategory("Bird");
-        t1.addSkill("Climbing");
-        t1.addEquipment(new Equipment("E01", "Ladder", "Climbing"));
 
-        RescueTeam t2 = new RescueTeam("T02", "Roof Rescue", 3);
-        t2.addAnimalCategory("Bird");
-        t2.addAnimalCategory("Reptile");
-        t2.addEquipment(new Equipment("E02", "Ladder", "Climbing"));
-        t2.addEquipment(new Equipment("E03", "Climbing equipment", "Climbing"));
 
-        RescueTeam t3 = new RescueTeam("T03", "Ground Rescue", 2);
-        t3.addAnimalCategory("Mammal");
-        t3.addEquipment(new Equipment("E04", "Animal carrier", "Transport"));
+        makeTeam("T01", "Wing Rescue", 3,
+                new String[]{"Nimal Perera", "Kasun Silva"},
+                new String[]{"Bird"},
+                new String[]{"Climbing", "First aid"},
+                EQUIPMENT_OPTIONS);
 
-        incidentManager.registerTeam(t1);
-        incidentManager.registerTeam(t2);
-        incidentManager.registerTeam(t3);
+        makeTeam("T02", "Scale Response", 3,
+                new String[]{"Dilani Fernando", "Ruwan Jayasinghe"},
+                new String[]{"Reptile"},
+                new String[]{"Venomous animal handling", "Animal handling"},
+                EQUIPMENT_OPTIONS);
+
+        makeTeam("T03", "Ground Rescue", 3,
+                new String[]{"Amal Wickramasinghe", "Sanduni Rajapaksa"},
+                new String[]{"Mammal"},
+                new String[]{"Animal handling", "First aid"},
+                EQUIPMENT_OPTIONS);
+
+        // Teams with fewer abilities, so the matching has real choices to make.
+
+        makeTeam("T04", "Roof Rescue", 3,
+                new String[]{"Chamara Bandara", "Tharindu Gunawardena"},
+                new String[]{"Bird", "Reptile"},
+                new String[]{"Climbing"},
+                new String[]{"Climbing equipment", "Ladder"});
+
+        makeTeam("T05", "Net and Carrier Unit", 2,
+                new String[]{"Madhavi Senanayake", "Pradeep Kumara"},
+                new String[]{"Bird", "Mammal"},
+                new String[]{"Animal handling"},
+                new String[]{"Net", "Animal carrier"});
+
+        makeTeam("T06", "Wildlife First Response", 4,
+                new String[]{"Ishara Dissanayake", "Lakmal Herath"},
+                new String[]{"Bird", "Reptile", "Mammal"},
+                new String[]{"Animal handling", "First aid"},
+                new String[]{"Animal carrier"});
+
+
+        RescueTeam night = makeTeam("T07", "Night Rescue", 2,
+                new String[]{"Hasini Abeysekera", "Roshan Gamage"},
+                new String[]{"Bird", "Mammal"},
+                new String[]{"Animal handling"},
+                new String[]{"Net"});
+        night.setStatus("Unavailable");
     }
 }
