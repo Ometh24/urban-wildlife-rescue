@@ -1,4 +1,5 @@
 import model.*;
+import exception.*;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -159,12 +160,17 @@ public class RescueCoordinator {
         details.put("requirements", requirements);
         details.put("contact", contact);
 
-        RescueIncident incident = incidentManager.createIncident(details);
-        System.out.println();
-        System.out.println("Incident reported. Your incident ID is " + incident.getIncidentID());
-        System.out.println("Priority: " + incident.getPriorityCategory()
-                + " (score " + incident.getPriorityScore() + ")");
+        try {
+            RescueIncident incident = incidentManager.createIncident(details);
+            System.out.println();
+            System.out.println("Incident reported. Your incident ID is " + incident.getIncidentID());
+            System.out.println("Priority: " + incident.getPriorityCategory()
+                    + " (score " + incident.getPriorityScore() + ")");
+        } catch (RescueSystemException e) {
+            System.out.println("The incident could not be recorded: " + e.getMessage());
+        }
     }
+
 
     // View Incident
     private void handleViewIncidents() {
@@ -234,11 +240,15 @@ public class RescueCoordinator {
             return;
         }
         RescueTeam team = suitable.get(teamChoice - 1);
-        boolean ok = incidentManager.assignTeamToIncident(incident.getIncidentID(), team.getTeamID());
-        if (ok) {
+        try {
+            incidentManager.assignTeamToIncident(incident.getIncidentID(), team.getTeamID());
             System.out.println(team.getTeamName() + " has been assigned to " + incident.getIncidentID() + ".");
-        } else {
-            System.out.println("The team could not be assigned.");
+        } catch (TeamUnavailableException e) {
+            System.out.println("The team is unavailable: " + e.getMessage());
+        } catch (MissingEquipmentException e) {
+            System.out.println("Missing equipment: " + e.getMessage());
+        } catch (RescueSystemException e) {
+            System.out.println("The team could not be assigned: " + e.getMessage());
         }
     }
 
@@ -283,9 +293,13 @@ public class RescueCoordinator {
             team.addEquipment(new Equipment(equipmentID, equipment.get(i), "General"));
         }
 
-        incidentManager.registerTeam(team);
-        System.out.println("Team " + team.getTeamID() + " (" + team.getTeamName()
-                + ") registered with status " + team.getStatus() + ".");
+        try {
+            incidentManager.registerTeam(team);
+            System.out.println("Team " + team.getTeamID() + " (" + team.getTeamName()
+                    + ") registered with status " + team.getStatus() + ".");
+        } catch (InvalidTeamException e) {
+            System.out.println("The team could not be registered: " + e.getMessage());
+        }
     }
 
     // Generate Rescue Report
@@ -330,11 +344,11 @@ public class RescueCoordinator {
         int statusChoice = readInt("Choose status: ", 1, 2);
         String newStatus = (statusChoice == 1) ? "In Progress" : "Completed";
 
-        boolean ok = incidentManager.updateIncidentStatus(incident.getIncidentID(), newStatus);
-        if (ok) {
+        try {
+            incidentManager.updateIncidentStatus(incident.getIncidentID(), newStatus);
             System.out.println(incident.getIncidentID() + " is now " + newStatus + ".");
-        } else {
-            System.out.println("The status could not be updated.");
+        } catch (RescueSystemException e) {
+            System.out.println("The status could not be updated: " + e.getMessage());
         }
     }
 
@@ -505,8 +519,12 @@ public class RescueCoordinator {
             nextEquipmentNumber++;
             team.addEquipment(new Equipment(equipmentID, equipment[i], "General"));
         }
-        incidentManager.registerTeam(team);
-        return team;
+            try {
+                incidentManager.registerTeam(team);
+            } catch (InvalidTeamException e) {
+                System.out.println("Sample data error: " + e.getMessage());
+            }
+            return team;
     }
 
     private void loadSampleData() {

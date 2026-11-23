@@ -1,5 +1,8 @@
 package model;
 
+import exception.MissingEquipmentException;
+import exception.RescueSystemException;
+import exception.TeamUnavailableException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -19,7 +22,7 @@ public class TeamMatcher {
         return suitable;
     }
 
-    // true only if the team passes every check
+    // true only if the team passes every check (used when searching)
 
     public boolean validateMatching(RescueIncident incident, RescueTeam team) {
         if (!team.isAvailable()) {
@@ -28,24 +31,45 @@ public class TeamMatcher {
         if (!team.handlesAnimalType(incident.getAnimal().getAnimalType())) {
             return false;
         }
-        return meetsRequirements(incident.getSpecialRequirements(), team);
+        return findMissingRequirements(incident.getSpecialRequirements(), team).isEmpty();
     }
 
-    // each requirement must be an item of equipment OR a skill the team has
+    // same checks, but explains WHY a team is refused (used when assigning)
 
-    private boolean meetsRequirements(String requirements, RescueTeam team) {
+    public void checkTeamForIncident(RescueIncident incident, RescueTeam team)
+            throws RescueSystemException {
+        if (!team.isAvailable()) {
+            throw new TeamUnavailableException("Team " + team.getTeamID()
+                    + " (" + team.getTeamName() + ") is not available");
+        }
+        String animalType = incident.getAnimal().getAnimalType();
+        if (!team.handlesAnimalType(animalType)) {
+            throw new RescueSystemException("Team " + team.getTeamID()
+                    + " does not handle " + animalType + " incidents");
+        }
+        List<String> missing = findMissingRequirements(incident.getSpecialRequirements(), team);
+        if (!missing.isEmpty()) {
+            throw new MissingEquipmentException("Team " + team.getTeamID()
+                    + " lacks the required: " + String.join(", ", missing));
+        }
+    }
+
+    // the requirements the team can NOT meet (an equipment item or a skill counts)
+
+    private List<String> findMissingRequirements(String requirements, RescueTeam team) {
+        List<String> missing = new ArrayList<>();
         if (requirements == null || requirements.trim().isEmpty()
                 || requirements.equalsIgnoreCase("none")) {
-            return true;
+            return missing;
         }
         String[] items = requirements.split(",");
         for (int i = 0; i < items.length; i++) {
             String item = items[i].trim();
             if (!team.hasEquipment(item) && !team.hasSkill(item)) {
-                return false;
+                missing.add(item);
             }
         }
-        return true;
+        return missing;
     }
 
     // simple bubble sort: lowest current workload first

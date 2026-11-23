@@ -94,4 +94,8 @@ public class RescueTeam {
     public int getMaxSimultaneousIncidents() { return maxSimultaneousIncidents; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    public List<String> getMembers() { return new ArrayList<>(members); }
+    public List<String> getAnimalCategories() { return new ArrayList<>(animalCategories); }
+    public List<String> getRescueSkills() { return new ArrayList<>(rescueSkills); }
+    public List<Equipment> getEquipmentList() { return new ArrayList<>(equipmentList); }
 }

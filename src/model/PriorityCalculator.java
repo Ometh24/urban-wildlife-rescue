@@ -1,7 +1,8 @@
 package model;
 
-public class PriorityCalculator {
+import exception.InvalidPriorityException;
 
+public class PriorityCalculator {
     private static final int INJURED_SCORE = 40;
     private static final int TRAPPED_SCORE = 30;
     private static final int ABANDONED_SCORE = 20;
@@ -13,7 +14,14 @@ public class PriorityCalculator {
     private static final String[] RISKY_LOCATIONS =
             {"road", "highway", "rooftop", "roof", "drain", "railway", "river"};
 
-    public int calculatePriority(RescueIncident incident) {
+    public int calculatePriority(RescueIncident incident) throws InvalidPriorityException {
+        if (incident.getCondition() == null) {
+            throw new InvalidPriorityException("The animal condition is missing");
+        }
+        if (incident.getNumberCount() < 1) {
+            throw new InvalidPriorityException("The number of animals must be at least 1");
+        }
+
         int score = 0;
 
         // 1. animal condition
@@ -27,10 +35,11 @@ public class PriorityCalculator {
             score += ABANDONED_SCORE;
         } else if (condition.equals("displaced")) {
             score += DISPLACED_SCORE;
+        } else {
+            throw new InvalidPriorityException("Invalid animal condition: " + incident.getCondition());
         }
 
         // 2. immediate danger
-
         if (incident.isImmediateDanger()) {
             score += DANGER_BONUS;
         }

@@ -1,5 +1,11 @@
 package model;
 
+import exception.DuplicateIncidentException;
+import exception.InvalidAnimalTypeException;
+import exception.InvalidPriorityException;
+import exception.InvalidTeamException;
+import exception.MissingLocationException;
+import exception.RescueSystemException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -22,42 +28,51 @@ public class IncidentManager {
         nextIncidentNumber = 1;
     }
 
-    //Report Incident
+    // Report Incident
 
-    public RescueIncident createIncident(Map<String, String> details) {
+    public RescueIncident createIncident(Map<String, String> details)
+            throws RescueSystemException {
         String location = details.get("location");
         if (location == null || location.trim().isEmpty()) {
-            throw new IllegalArgumentException("Location is missing");
+            throw new MissingLocationException("The incident location is missing");
         }
         Animal animal = createAnimal(details.get("animalType"),
                 details.get("species"), details.get("animalFlag"));
-        String id = generateIncidentID();
-        int count = Integer.parseInt(details.get("count"));
+
+        int count;
+        try {
+            count = Integer.parseInt(details.get("count"));
+        } catch (NumberFormatException e) {
+            throw new InvalidPriorityException("The number of animals must be a whole number");
+        }
         boolean danger = Boolean.parseBoolean(details.get("danger"));
 
+        String id = generateIncidentID();
         RescueIncident incident = new RescueIncident(id, animal, details.get("condition"),
                 location, count, danger, details.get("requirements"), details.get("contact"));
 
-        int score = priorityCalculator.calculatePriority(incident);
+        int score = priorityCalculator.calculatePriority(incident);   // may throw
         incident.setPriorityScore(score);
         incident.setPriorityCategory(priorityCalculator.determineCategory(score));
 
         incidents.add(incident);
+        nextIncidentNumber++;       // only now is the ID used up
         return incident;
     }
 
-    // used later when incidents are loaded from a CSV file
+    //loaded from a CSV file
 
-    public void addIncident(RescueIncident incident) {
+    public void addIncident(RescueIncident incident) throws DuplicateIncidentException {
         if (findIncident(incident.getIncidentID()) != null) {
-            throw new IllegalArgumentException("Duplicate incident ID: " + incident.getIncidentID());
+            throw new DuplicateIncidentException("Duplicate incident ID: " + incident.getIncidentID());
         }
         incidents.add(incident);
     }
 
-    private Animal createAnimal(String type, String species, String flag) {
+    private Animal createAnimal(String type, String species, String flag)
+            throws InvalidAnimalTypeException {
         if (type == null) {
-            throw new IllegalArgumentException("Animal type is missing");
+            throw new InvalidAnimalTypeException("The animal type is missing");
         }
         boolean extra = Boolean.parseBoolean(flag);   // canFly / venomous / needsSedation
         if (type.equalsIgnoreCase("bird")) {
@@ -67,24 +82,37 @@ public class IncidentManager {
         } else if (type.equalsIgnoreCase("mammal")) {
             return new Mammal(species, extra);
         }
-        throw new IllegalArgumentException("Invalid animal type: " + type);
+        throw new InvalidAnimalTypeException("Invalid animal type: " + type);
     }
+
+    // the next free ID; the counter only moves on once an incident is really recorded
 
     private String generateIncidentID() {
-        String id = String.format("INC-%03d", nextIncidentNumber);
-        nextIncidentNumber++;
-        while (findIncident(id) != null) {      // skip IDs that already exist
-            id = String.format("INC-%03d", nextIncidentNumber);
-            nextIncidentNumber++;
+        while (findIncident(String.format("INC-%03d", nextIncidentNumber)) != null) {
+            nextIncidentNumber++;      // skip IDs that already exist (e.g. loaded from CSV)
         }
-        return id;
+        return String.format("INC-%03d", nextIncidentNumber);
     }
 
-    // Register Rescue Team
-
-    public void registerTeam(RescueTeam team) {
+    //Register Rescue Team
+    public void registerTeam(RescueTeam team) throws InvalidTeamException {
+        if (team.getTeamID() == null || team.getTeamID().trim().isEmpty()) {
+            throw new InvalidTeamException("The team ID is missing");
+        }
+        if (team.getTeamName() == null || team.getTeamName().trim().isEmpty()) {
+            throw new InvalidTeamException("The team name is missing");
+        }
+        if (team.getMaxSimultaneousIncidents() < 1) {
+            throw new InvalidTeamException("The maximum number of incidents must be at least 1");
+        }
+        if (team.getMembers().isEmpty()) {
+            throw new InvalidTeamException("A team needs at least one member");
+        }
+        if (team.getAnimalCategories().isEmpty()) {
+            throw new InvalidTeamException("A team needs at least one animal category");
+        }
         if (findTeam(team.getTeamID()) != null) {
-            throw new IllegalArgumentException("Duplicate team ID: " + team.getTeamID());
+            throw new InvalidTeamException("Duplicate team ID: " + team.getTeamID());
         }
         teams.add(team);
     }
@@ -105,7 +133,7 @@ public class IncidentManager {
         return sorted;
     }
 
-    //Search Available Teams
+    // Search Available Teams
 
     public List<RescueTeam> findSuitableTeams(RescueIncident incident) {
         return teamMatcher.findSuitableTeams(incident, teams);
@@ -113,39 +141,46 @@ public class IncidentManager {
 
     // Assign Rescue Team
 
-    public boolean assignTeamToIncident(String incidentID, String teamID) {
+    public void assignTeamToIncident(String incidentID, String teamID)
+            throws RescueSystemException {
         RescueIncident incident = findIncident(incidentID);
+        if (incident == null) {
+            throw new RescueSystemException("No incident with ID " + incidentID);
+        }
         RescueTeam team = findTeam(teamID);
-        if (incident == null || team == null) {
-            return false;
+        if (team == null) {
+            throw new RescueSystemException("No team with ID " + teamID);
         }
         if (!incident.getStatus().equals("Pending Assignment")) {
-            return false;                       // already assigned or finished
+            throw new RescueSystemException("Incident " + incidentID
+                    + " is not waiting for assignment (status: " + incident.getStatus() + ")");
         }
-        if (!teamMatcher.validateMatching(incident, team)) {
-            return false;                       // unavailable, wrong animal or missing equipment
-        }
+        teamMatcher.checkTeamForIncident(incident, team);   // may throw
+
         incident.setAssignedTeam(team);
         incident.setStatus("Assigned");
         team.incrementWorkload();
-        return true;
     }
 
-    // Update Incident Status
+    //Update Incident Status
 
-    public boolean updateIncidentStatus(String incidentID, String newStatus) {
+    public void updateIncidentStatus(String incidentID, String newStatus)
+            throws RescueSystemException {
         RescueIncident incident = findIncident(incidentID);
-        if (incident == null || !isValidStatus(newStatus)) {
-            return false;
+        if (incident == null) {
+            throw new RescueSystemException("No incident with ID " + incidentID);
+        }
+        if (!isValidStatus(newStatus)) {
+            throw new RescueSystemException("Invalid status: " + newStatus);
         }
         if (incident.getStatus().equals("Completed")) {
-            return false;                       // a completed incident can't change again
+            throw new RescueSystemException("Incident " + incidentID
+                    + " is already completed and cannot change");
         }
         incident.setStatus(newStatus);
         if (newStatus.equals("Completed") && incident.getAssignedTeam() != null) {
             incident.getAssignedTeam().decrementWorkload();
         }
-        return true;
     }
 
     private boolean isValidStatus(String status) {
