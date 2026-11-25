@@ -1,5 +1,5 @@
-import model.*;
 import exception.*;
+import model.*;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -13,7 +13,12 @@ public class RescueCoordinator {
     private static final String[] SKILL_OPTIONS =
             {"Climbing", "Animal handling", "First aid", "Venomous animal handling"};
 
+    private static final String TEAMS_FILE = "data/teams.csv";
+    private static final String INCIDENTS_FILE = "data/incidents.csv";
+    private static final String REPORT_FILE = "data/rescue_report.txt";
+
     private IncidentManager incidentManager;
+    private FileManager fileManager;
     private Scanner scanner;
     private int nextEquipmentNumber;
 
@@ -21,7 +26,8 @@ public class RescueCoordinator {
         incidentManager = new IncidentManager();
         scanner = new Scanner(System.in);
         nextEquipmentNumber = 1;
-        loadSampleData();   // temporary: the CSV files will replace this later
+        fileManager = new FileManager();
+        loadData();   // from the CSV files (or the sample teams on the very first run)
     }
 
     //menus
@@ -106,7 +112,7 @@ public class RescueCoordinator {
         }
     }
 
-    // use cases
+    //use cases
 
     // Report Incident
     private void handleReportIncident() {
@@ -166,11 +172,11 @@ public class RescueCoordinator {
             System.out.println("Incident reported. Your incident ID is " + incident.getIncidentID());
             System.out.println("Priority: " + incident.getPriorityCategory()
                     + " (score " + incident.getPriorityScore() + ")");
+            saveData();
         } catch (RescueSystemException e) {
             System.out.println("The incident could not be recorded: " + e.getMessage());
         }
     }
-
 
     // View Incident
     private void handleViewIncidents() {
@@ -243,6 +249,7 @@ public class RescueCoordinator {
         try {
             incidentManager.assignTeamToIncident(incident.getIncidentID(), team.getTeamID());
             System.out.println(team.getTeamName() + " has been assigned to " + incident.getIncidentID() + ".");
+            saveData();
         } catch (TeamUnavailableException e) {
             System.out.println("The team is unavailable: " + e.getMessage());
         } catch (MissingEquipmentException e) {
@@ -258,7 +265,7 @@ public class RescueCoordinator {
         System.out.println("--- Register a rescue team ---");
         String id;
         while (true) {
-            id = readNonEmpty("Team ID (e.g. T04): ");
+            id = readNonEmpty("Team ID (e.g. T08): ");
             if (incidentManager.findTeam(id) == null) {
                 break;
             }
@@ -297,6 +304,7 @@ public class RescueCoordinator {
             incidentManager.registerTeam(team);
             System.out.println("Team " + team.getTeamID() + " (" + team.getTeamName()
                     + ") registered with status " + team.getStatus() + ".");
+            saveData();
         } catch (InvalidTeamException e) {
             System.out.println("The team could not be registered: " + e.getMessage());
         }
@@ -304,8 +312,15 @@ public class RescueCoordinator {
 
     // Generate Rescue Report
     private void handleGenerateReport() {
+        String report = incidentManager.generateRescueReport();
         System.out.println();
-        System.out.print(incidentManager.generateRescueReport());
+        System.out.print(report);
+        try {
+            fileManager.exportReport(REPORT_FILE, report);
+            System.out.println("Report saved to " + REPORT_FILE);
+        } catch (FileOperationException e) {
+            System.out.println("The report could not be saved: " + e.getMessage());
+        }
     }
 
     // Update Incident Status
@@ -347,6 +362,7 @@ public class RescueCoordinator {
         try {
             incidentManager.updateIncidentStatus(incident.getIncidentID(), newStatus);
             System.out.println(incident.getIncidentID() + " is now " + newStatus + ".");
+            saveData();
         } catch (RescueSystemException e) {
             System.out.println("The status could not be updated: " + e.getMessage());
         }
@@ -500,9 +516,97 @@ public class RescueCoordinator {
         }
     }
 
-    // temporary sample data
+    // files
 
-        private RescueTeam makeTeam(String id, String name, int max, String[] members,
+    // loads teams and incidents from the CSV files; the very first run
+    // (no team file yet) starts with the sample teams and creates the files
+    private void loadData() {
+        if (fileManager.fileExists(TEAMS_FILE)) {
+            loadTeamsFromFile();
+        } else {
+            System.out.println("No team file found. Creating " + TEAMS_FILE + " with sample teams.");
+            loadSampleData();
+            saveData();
+        }
+        if (fileManager.fileExists(INCIDENTS_FILE)) {
+            loadIncidentsFromFile();
+        }
+    }
+
+    private void loadTeamsFromFile() {
+        try {
+            List<RescueTeam> teams = fileManager.loadTeams(TEAMS_FILE);
+            for (int i = 0; i < teams.size(); i++) {
+                try {
+                    incidentManager.registerTeam(teams.get(i));
+                } catch (InvalidTeamException e) {
+                    System.out.println("  Skipped a team: " + e.getMessage());
+                }
+            }
+            reportLoadProblems(TEAMS_FILE);
+            System.out.println("Loaded " + incidentManager.getTeams().size() + " teams from " + TEAMS_FILE);
+        } catch (FileOperationException e) {
+            System.out.println("Could not read the team file: " + e.getMessage());
+        } catch (InvalidCSVDataException e) {
+            System.out.println("The team file is not valid: " + e.getMessage());
+        }
+    }
+
+    private void loadIncidentsFromFile() {
+        try {
+            List<RescueIncident> incidents =
+                    fileManager.loadIncidents(INCIDENTS_FILE, incidentManager.getTeams());
+            for (int i = 0; i < incidents.size(); i++) {
+                try {
+                    incidentManager.addIncident(incidents.get(i));
+                } catch (DuplicateIncidentException e) {
+                    System.out.println("  Skipped an incident: " + e.getMessage());
+                }
+            }
+            incidentManager.rebuildTeamWorkloads();
+            reportLoadProblems(INCIDENTS_FILE);
+            System.out.println("Loaded " + incidentManager.getIncidents().size()
+                    + " incidents from " + INCIDENTS_FILE);
+        } catch (FileOperationException e) {
+            System.out.println("Could not read the incident file: " + e.getMessage());
+        } catch (InvalidCSVDataException e) {
+            System.out.println("The incident file is not valid: " + e.getMessage());
+        }
+    }
+
+    // shows the rows that were skipped and keeps a backup copy of the file,
+    // because saving later will rewrite the file without those rows
+    private void reportLoadProblems(String path) {
+        List<String> warnings = fileManager.getWarnings();
+        if (warnings.isEmpty()) {
+            return;
+        }
+        for (int i = 0; i < warnings.size(); i++) {
+            System.out.println("  Skipped row - " + warnings.get(i));
+        }
+        try {
+            fileManager.backupFile(path);
+            System.out.println("  A backup of the original was saved as " + path + ".bak");
+        } catch (FileOperationException e) {
+            System.out.println("  Could not make a backup: " + e.getMessage());
+        }
+    }
+
+    // saves teams and incidents after every change
+    private void saveData() {
+        try {
+            fileManager.saveTeams(TEAMS_FILE, incidentManager.getTeams());
+            fileManager.saveIncidents(INCIDENTS_FILE, incidentManager.getIncidents());
+        } catch (FileOperationException e) {
+            System.out.println("Warning: the data could not be saved. " + e.getMessage());
+        }
+    }
+
+    // temporary sample data
+    // (only used on the very first run, to create data/teams.csv)
+
+    // builds a team and registers it with the manager
+    private RescueTeam makeTeam(String id, String name, int max, String[] members,
                                 String[] categories, String[] skills, String[] equipment) {
         RescueTeam team = new RescueTeam(id, name, max);
         for (int i = 0; i < members.length; i++) {
@@ -519,17 +623,15 @@ public class RescueCoordinator {
             nextEquipmentNumber++;
             team.addEquipment(new Equipment(equipmentID, equipment[i], "General"));
         }
-            try {
-                incidentManager.registerTeam(team);
-            } catch (InvalidTeamException e) {
-                System.out.println("Sample data error: " + e.getMessage());
-            }
-            return team;
+        try {
+            incidentManager.registerTeam(team);
+        } catch (InvalidTeamException e) {
+            System.out.println("Sample data error: " + e.getMessage());
+        }
+        return team;
     }
 
     private void loadSampleData() {
-
-
         makeTeam("T01", "Wing Rescue", 3,
                 new String[]{"Nimal Perera", "Kasun Silva"},
                 new String[]{"Bird"},
@@ -549,7 +651,6 @@ public class RescueCoordinator {
                 EQUIPMENT_OPTIONS);
 
         // Teams with fewer abilities, so the matching has real choices to make.
-
         makeTeam("T04", "Roof Rescue", 3,
                 new String[]{"Chamara Bandara", "Tharindu Gunawardena"},
                 new String[]{"Bird", "Reptile"},
@@ -568,7 +669,7 @@ public class RescueCoordinator {
                 new String[]{"Animal handling", "First aid"},
                 new String[]{"Animal carrier"});
 
-
+        // An unavailable team: it must never appear in the suitable list.
         RescueTeam night = makeTeam("T07", "Night Rescue", 2,
                 new String[]{"Hasini Abeysekera", "Roshan Gamage"},
                 new String[]{"Bird", "Mammal"},

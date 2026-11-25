@@ -71,18 +71,7 @@ public class IncidentManager {
 
     private Animal createAnimal(String type, String species, String flag)
             throws InvalidAnimalTypeException {
-        if (type == null) {
-            throw new InvalidAnimalTypeException("The animal type is missing");
-        }
-        boolean extra = Boolean.parseBoolean(flag);   // canFly / venomous / needsSedation
-        if (type.equalsIgnoreCase("bird")) {
-            return new Bird(species, extra);
-        } else if (type.equalsIgnoreCase("reptile")) {
-            return new Reptile(species, extra);
-        } else if (type.equalsIgnoreCase("mammal")) {
-            return new Mammal(species, extra);
-        }
-        throw new InvalidAnimalTypeException("Invalid animal type: " + type);
+        return AnimalFactory.create(type, species, Boolean.parseBoolean(flag));
     }
 
     // the next free ID; the counter only moves on once an incident is really recorded
@@ -215,6 +204,24 @@ public class IncidentManager {
     }
 
     //helpers
+
+
+    // after loading from files: count the active incidents of each team again
+
+    public void rebuildTeamWorkloads() {
+        for (int i = 0; i < incidents.size(); i++) {
+            RescueIncident inc = incidents.get(i);
+            RescueTeam team = inc.getAssignedTeam();
+            if (team != null && (inc.getStatus().equals("Assigned")
+                    || inc.getStatus().equals("In Progress"))) {
+                String before = team.getStatus();
+                team.incrementWorkload();
+                if (before.equals("Unavailable")) {
+                    team.setStatus("Unavailable");
+                }
+            }
+        }
+    }
 
     public RescueIncident findIncident(String incidentID) {
         for (int i = 0; i < incidents.size(); i++) {

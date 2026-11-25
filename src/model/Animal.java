@@ -17,5 +17,6 @@ public abstract class Animal {
     public void setSpecificNeeds(String needs) {this.specificNeeds = needs;}
 
     public abstract int getRiskScore();
+    public abstract boolean getAnimalFlag();
 
 }

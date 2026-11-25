@@ -14,4 +14,9 @@ public class Reptile extends Animal{
     public int getRiskScore() {
         return venomous ? 20 : 10;
     }
+
+    @Override
+    public boolean getAnimalFlag() {
+        return venomous;
+    }
 }

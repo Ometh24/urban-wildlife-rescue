@@ -13,4 +13,9 @@ public class Mammal extends Animal {
     public int getRiskScore() {
         return needsSedation ? 15 : 10;
     }
+
+    @Override
+    public boolean getAnimalFlag() {
+        return needsSedation;
+    }
 }

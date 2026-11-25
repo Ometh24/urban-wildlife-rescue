@@ -13,4 +13,9 @@ public class Bird extends Animal {
         return canFly ? 5 : 10;
 
     }
+
+    @Override
+    public boolean getAnimalFlag() {
+        return canFly;
+    }
 }
