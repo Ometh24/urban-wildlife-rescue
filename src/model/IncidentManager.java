@@ -30,7 +30,7 @@ public class IncidentManager {
 
     // Report Incident
 
-    public RescueIncident createIncident(Map<String, String> details)
+    public synchronized RescueIncident createIncident(Map<String, String> details)
             throws RescueSystemException {
         String location = details.get("location");
         if (location == null || location.trim().isEmpty()) {
@@ -62,7 +62,7 @@ public class IncidentManager {
 
     //loaded from a CSV file
 
-    public void addIncident(RescueIncident incident) throws DuplicateIncidentException {
+    public synchronized void addIncident(RescueIncident incident) throws DuplicateIncidentException {
         if (findIncident(incident.getIncidentID()) != null) {
             throw new DuplicateIncidentException("Duplicate incident ID: " + incident.getIncidentID());
         }
@@ -84,7 +84,7 @@ public class IncidentManager {
     }
 
     //Register Rescue Team
-    public void registerTeam(RescueTeam team) throws InvalidTeamException {
+    public synchronized void registerTeam(RescueTeam team) throws InvalidTeamException {
         if (team.getTeamID() == null || team.getTeamID().trim().isEmpty()) {
             throw new InvalidTeamException("The team ID is missing");
         }
@@ -108,7 +108,7 @@ public class IncidentManager {
 
     // View Incident
 
-    public List<RescueIncident> getIncidentsSortedByPriority() {
+    public synchronized List<RescueIncident> getIncidentsSortedByPriority() {
         List<RescueIncident> sorted = new ArrayList<>(incidents);   // a copy
         for (int i = 0; i < sorted.size() - 1; i++) {
             for (int j = 0; j < sorted.size() - 1 - i; j++) {
@@ -124,13 +124,20 @@ public class IncidentManager {
 
     // Search Available Teams
 
+    // Read-only search: take a snapshot of the teams while holding the lock, then do the
+    // matching OUTSIDE the lock so several searches can run at the same time.
+
     public List<RescueTeam> findSuitableTeams(RescueIncident incident) {
-        return teamMatcher.findSuitableTeams(incident, teams);
+        List<RescueTeam> snapshot;
+        synchronized (this) {
+            snapshot = new ArrayList<>(teams);
+        }
+        return teamMatcher.findSuitableTeams(incident, snapshot);
     }
 
     // Assign Rescue Team
 
-    public void assignTeamToIncident(String incidentID, String teamID)
+    public synchronized void assignTeamToIncident(String incidentID, String teamID)
             throws RescueSystemException {
         RescueIncident incident = findIncident(incidentID);
         if (incident == null) {
@@ -153,7 +160,7 @@ public class IncidentManager {
 
     //Update Incident Status
 
-    public void updateIncidentStatus(String incidentID, String newStatus)
+    public synchronized void updateIncidentStatus(String incidentID, String newStatus)
             throws RescueSystemException {
         RescueIncident incident = findIncident(incidentID);
         if (incident == null) {
@@ -183,7 +190,7 @@ public class IncidentManager {
 
     //Generate Rescue Report
 
-    public String generateRescueReport() {
+    public synchronized String generateRescueReport() {
         String completed = "";
         String pending = "";
         int completedCount = 0;
@@ -208,7 +215,7 @@ public class IncidentManager {
 
     // after loading from files: count the active incidents of each team again
 
-    public void rebuildTeamWorkloads() {
+    public synchronized void rebuildTeamWorkloads() {
         for (int i = 0; i < incidents.size(); i++) {
             RescueIncident inc = incidents.get(i);
             RescueTeam team = inc.getAssignedTeam();
@@ -223,7 +230,7 @@ public class IncidentManager {
         }
     }
 
-    public RescueIncident findIncident(String incidentID) {
+    public synchronized RescueIncident findIncident(String incidentID) {
         for (int i = 0; i < incidents.size(); i++) {
             if (incidents.get(i).getIncidentID().equalsIgnoreCase(incidentID)) {
                 return incidents.get(i);
@@ -232,7 +239,7 @@ public class IncidentManager {
         return null;
     }
 
-    public RescueTeam findTeam(String teamID) {
+    public synchronized RescueTeam findTeam(String teamID) {
         for (int i = 0; i < teams.size(); i++) {
             if (teams.get(i).getTeamID().equalsIgnoreCase(teamID)) {
                 return teams.get(i);
@@ -241,6 +248,6 @@ public class IncidentManager {
         return null;
     }
 
-    public List<RescueIncident> getIncidents() { return incidents; }
-    public List<RescueTeam> getTeams() { return teams; }
+    public synchronized List<RescueIncident> getIncidents() { return new ArrayList<>(incidents); }
+    public synchronized List<RescueTeam> getTeams() { return new ArrayList<>(teams); }
 }

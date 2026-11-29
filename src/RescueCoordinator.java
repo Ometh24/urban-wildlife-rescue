@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Scanner;
+import concurrency.*;
 
 public class RescueCoordinator {
     private static final String[] ANIMAL_CATEGORIES = {"Bird", "Reptile", "Mammal"};
@@ -13,12 +14,15 @@ public class RescueCoordinator {
     private static final String[] SKILL_OPTIONS =
             {"Climbing", "Animal handling", "First aid", "Venomous animal handling"};
 
+    private static final int SIMULATED_WORK_MS = 300;   // pretend time to process one report
+
     private static final String TEAMS_FILE = "data/teams.csv";
     private static final String INCIDENTS_FILE = "data/incidents.csv";
     private static final String REPORT_FILE = "data/rescue_report.txt";
 
     private IncidentManager incidentManager;
     private FileManager fileManager;
+    private ConcurrentProcessor processor;
     private Scanner scanner;
     private int nextEquipmentNumber;
 
@@ -27,6 +31,7 @@ public class RescueCoordinator {
         scanner = new Scanner(System.in);
         nextEquipmentNumber = 1;
         fileManager = new FileManager();
+        processor = new ConcurrentProcessor(incidentManager, SIMULATED_WORK_MS, true);
         loadData();   // from the CSV files (or the sample teams on the very first run)
     }
 
@@ -80,8 +85,9 @@ public class RescueCoordinator {
             System.out.println("2. Assign a rescue team");
             System.out.println("3. Register a rescue team");
             System.out.println("4. Generate rescue report");
+            System.out.println("5. Concurrent processing (threads)");
             System.out.println("0. Back");
-            int choice = readInt("Choose: ", 0, 4);
+            int choice = readInt("Choose: ", 0, 5);
             if (choice == 1) {
                 handleViewIncidents();
             } else if (choice == 2) {
@@ -90,6 +96,8 @@ public class RescueCoordinator {
                 handleRegisterTeam();
             } else if (choice == 4) {
                 handleGenerateReport();
+            } else if (choice == 5) {
+                concurrentMenu();
             } else {
                 back = true;
             }
@@ -514,6 +522,108 @@ public class RescueCoordinator {
             }
             System.out.println("Please enter valid numbers from 1 to " + options.length + ", separated by commas.");
         }
+    }
+
+    // ================= concurrency =================
+
+    private void concurrentMenu() {
+        boolean back = false;
+        while (!back) {
+            System.out.println();
+            System.out.println("--- Concurrent processing (" + ConcurrentProcessor.THREADS + " threads) ---");
+            System.out.println("1. Process a batch of incoming reports");
+            System.out.println("2. Recalculate all incident priorities");
+            System.out.println("3. Search teams for all pending incidents");
+            System.out.println("0. Back");
+            int choice = readInt("Choose: ", 0, 3);
+            if (choice == 1) {
+                handleProcessBatch();
+            } else if (choice == 2) {
+                handleRecalculatePriorities();
+            } else if (choice == 3) {
+                handleSearchPending();
+            } else {
+                back = true;
+            }
+        }
+    }
+
+    // a) several reports arrive at the same time and are processed on separate threads
+    private void handleProcessBatch() {
+        int count = readInt("How many incoming reports to simulate (1-30): ", 1, 30);
+        System.out.println("Processing " + count + " reports on "
+                + ConcurrentProcessor.THREADS + " threads...");
+        BatchResult result = processor.processReports(makeSampleReports(count));
+
+        System.out.println();
+        System.out.println("Created " + result.getCreated().size() + " incidents, "
+                + result.getFailures().size() + " failed.");
+        for (int i = 0; i < result.getFailures().size(); i++) {
+            System.out.println("  " + result.getFailures().get(i));
+        }
+        System.out.println("Time taken: " + result.getElapsedMillis() + " ms. One at a time it would take about "
+                + (count * SIMULATED_WORK_MS) + " ms.");
+        saveData();
+    }
+
+    // b) priorities are calculated on several threads
+    private void handleRecalculatePriorities() {
+        System.out.println("Recalculating priorities...");
+        int updated = processor.recalculatePriorities();
+        System.out.println("Priorities recalculated for " + updated + " incidents.");
+        saveData();
+    }
+
+    // c) the team search for each pending incident runs on its own thread
+    private void handleSearchPending() {
+        System.out.println("Searching teams for pending incidents...");
+        Map<String, List<RescueTeam>> results = processor.searchTeamsForPendingIncidents();
+        if (results.isEmpty()) {
+            System.out.println("There are no pending incidents.");
+            return;
+        }
+        System.out.println();
+        for (Map.Entry<String, List<RescueTeam>> entry : results.entrySet()) {
+            List<RescueTeam> teams = entry.getValue();
+            if (teams.isEmpty()) {
+                System.out.println(entry.getKey() + ": no suitable team - stays Pending Assignment");
+            } else {
+                String names = "";
+                for (int i = 0; i < teams.size(); i++) {
+                    names += teams.get(i).getTeamName();
+                    if (i < teams.size() - 1) {
+                        names += ", ";
+                    }
+                }
+                System.out.println(entry.getKey() + ": " + names);
+            }
+        }
+    }
+
+    // simulated incoming reports; every 10th one has no location, to show an error inside a thread
+    private List<Map<String, String>> makeSampleReports(int count) {
+        String[] types = {"Bird", "Reptile", "Mammal"};
+        String[] flags = {"true", "false", "false"};
+        String[] conditions = {"Injured", "Trapped", "Displaced", "Abandoned"};
+        String[] locations = {"Galle Road, Colombo 3", "Rooftop, Mount Lavinia",
+                "Park Street, Nugegoda", "Temple Lane, Kandy", "River Road, Kelaniya"};
+        String[] requirements = {"None", "Ladder", "Net", "Animal carrier", "Climbing equipment"};
+
+        List<Map<String, String>> reports = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            Map<String, String> d = new HashMap<>();
+            d.put("animalType", types[i % 3]);
+            d.put("species", "Not specified");
+            d.put("animalFlag", flags[i % 3]);
+            d.put("condition", conditions[i % 4]);
+            d.put("location", ((i + 1) % 10 == 0) ? "" : locations[i % 5]);
+            d.put("count", String.valueOf(1 + i % 3));
+            d.put("danger", String.valueOf(i % 2 == 0));
+            d.put("requirements", requirements[i % 5]);
+            d.put("contact", "077" + (1000000 + i));
+            reports.add(d);
+        }
+        return reports;
     }
 
     // files

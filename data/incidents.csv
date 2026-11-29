@@ -1,0 +1,12 @@
+incidentID,animalType,species,animalFlag,condition,location,count,danger,requirements,contact,priorityScore,priorityCategory,status,assignedTeamID
+INC-001,Reptile,Not specified,false,Trapped,"Rooftop, Mount Lavinia",2,false,Ladder,0771000001,65,High,Pending Assignment,
+INC-002,Mammal,Not specified,false,Displaced,"Park Street, Nugegoda",3,true,Net,0771000002,70,High,Pending Assignment,
+INC-003,Bird,Not specified,true,Abandoned,"Temple Lane, Kandy",1,false,Animal carrier,0771000003,30,Low,Pending Assignment,
+INC-004,Bird,Not specified,true,Injured,"Galle Road, Colombo 3",1,true,None,0771000000,95,Critical,Pending Assignment,
+INC-005,Mammal,Not specified,false,Trapped,"Galle Road, Colombo 3",3,false,None,0771000005,70,High,Pending Assignment,
+INC-006,Bird,Not specified,true,Displaced,"Rooftop, Mount Lavinia",1,true,Ladder,0771000006,70,High,Pending Assignment,
+INC-007,Reptile,Not specified,false,Injured,"River Road, Kelaniya",2,true,Climbing equipment,0771000004,105,Critical,Pending Assignment,
+INC-008,Reptile,Not specified,false,Abandoned,"Park Street, Nugegoda",2,false,Net,0771000007,40,Medium,Pending Assignment,
+INC-009,Mammal,Not specified,false,Injured,"Temple Lane, Kandy",3,true,Animal carrier,0771000008,95,Critical,Pending Assignment,
+INC-010,Reptile,Not specified,false,Displaced,"Galle Road, Colombo 3",2,true,None,0771000010,80,High,Pending Assignment,
+INC-011,Mammal,Not specified,false,Abandoned,"Rooftop, Mount Lavinia",3,false,Ladder,0771000011,60,Medium,Pending Assignment,

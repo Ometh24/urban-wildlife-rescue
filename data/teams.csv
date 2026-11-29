@@ -1,0 +1,8 @@
+teamID,teamName,maxIncidents,status,members,animalCategories,skills,equipment
+T01,Wing Rescue,3,Available,Nimal Perera;Kasun Silva,Bird,Climbing;First aid,Climbing equipment;Animal carrier;Net;Ladder
+T02,Scale Response,3,Available,Dilani Fernando;Ruwan Jayasinghe,Reptile,Venomous animal handling;Animal handling,Climbing equipment;Animal carrier;Net;Ladder
+T03,Ground Rescue,3,Available,Amal Wickramasinghe;Sanduni Rajapaksa,Mammal,Animal handling;First aid,Climbing equipment;Animal carrier;Net;Ladder
+T04,Roof Rescue,3,Available,Chamara Bandara;Tharindu Gunawardena,Bird;Reptile,Climbing,Climbing equipment;Ladder
+T05,Net and Carrier Unit,2,Available,Madhavi Senanayake;Pradeep Kumara,Bird;Mammal,Animal handling,Net;Animal carrier
+T06,Wildlife First Response,4,Available,Ishara Dissanayake;Lakmal Herath,Bird;Reptile;Mammal,Animal handling;First aid,Animal carrier
+T07,Night Rescue,2,Unavailable,Hasini Abeysekera;Roshan Gamage,Bird;Mammal,Animal handling,Net

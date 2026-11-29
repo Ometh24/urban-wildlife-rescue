@@ -1,3 +1,5 @@
+package exception;
+
 import exception.*;
 import model.*;
 import java.util.HashMap;

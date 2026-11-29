@@ -64,12 +64,12 @@ public class RescueTeam {
         return false;
     }
 
-    public boolean isAvailable() {
+    public synchronized boolean isAvailable() {
         return status.equals("Available") && currentWorkload < maxSimultaneousIncidents;
     }
 
 
-    public void incrementWorkload() {
+    public synchronized void incrementWorkload() {
 
         currentWorkload++;
         if (currentWorkload >= maxSimultaneousIncidents) {
@@ -77,7 +77,7 @@ public class RescueTeam {
         }
     }
 
-    public void decrementWorkload() {
+    public synchronized void decrementWorkload() {
 
         if (currentWorkload > 0) {
             currentWorkload--;
@@ -90,10 +90,10 @@ public class RescueTeam {
 
     public String getTeamID() { return teamID; }
     public String getTeamName() { return teamName; }
-    public int getCurrentWorkload() { return currentWorkload; }
+    public synchronized int getCurrentWorkload() { return currentWorkload; }
     public int getMaxSimultaneousIncidents() { return maxSimultaneousIncidents; }
-    public String getStatus() { return status; }
-    public void setStatus(String status) { this.status = status; }
+    public synchronized String getStatus() { return status; }
+    public synchronized void setStatus(String status) { this.status = status; }
     public List<String> getMembers() { return new ArrayList<>(members); }
     public List<String> getAnimalCategories() { return new ArrayList<>(animalCategories); }
     public List<String> getRescueSkills() { return new ArrayList<>(rescueSkills); }
