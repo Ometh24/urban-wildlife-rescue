@@ -124,7 +124,7 @@ public class IncidentManager {
 
     // Search Available Teams
 
-    // Read-only search: take a snapshot of the teams while holding the lock, then do the
+    // Read-only search
     // matching OUTSIDE the lock so several searches can run at the same time.
 
     public List<RescueTeam> findSuitableTeams(RescueIncident incident) {

@@ -1,0 +1,15 @@
+RESCUE REPORT
+Completed incidents: 1
+  INC-007 | Reptile (Not specified) | Injured | River Road, Kelaniya | priority: Critical | status: Completed | team: T02
+Pending incidents: 11
+  INC-001 | Reptile (Not specified) | Trapped | Rooftop, Mount Lavinia | priority: High | status: Pending Assignment | team: none
+  INC-002 | Mammal (Not specified) | Displaced | Park Street, Nugegoda | priority: High | status: Pending Assignment | team: none
+  INC-003 | Bird (Not specified) | Abandoned | Temple Lane, Kandy | priority: Low | status: Pending Assignment | team: none
+  INC-004 | Bird (Not specified) | Injured | Galle Road, Colombo 3 | priority: Critical | status: Pending Assignment | team: none
+  INC-005 | Mammal (Not specified) | Trapped | Galle Road, Colombo 3 | priority: High | status: Pending Assignment | team: none
+  INC-006 | Bird (Not specified) | Displaced | Rooftop, Mount Lavinia | priority: High | status: Pending Assignment | team: none
+  INC-008 | Reptile (Not specified) | Abandoned | Park Street, Nugegoda | priority: Medium | status: Pending Assignment | team: none
+  INC-009 | Mammal (Not specified) | Injured | Temple Lane, Kandy | priority: Critical | status: Pending Assignment | team: none
+  INC-010 | Reptile (Not specified) | Displaced | Galle Road, Colombo 3 | priority: High | status: Pending Assignment | team: none
+  INC-011 | Mammal (Not specified) | Abandoned | Rooftop, Mount Lavinia | priority: Medium | status: Pending Assignment | team: none
+  INC-012 | Bird (owl) | Injured | Galle Road, Colombo 3 | priority: Critical | status: Pending Assignment | team: none

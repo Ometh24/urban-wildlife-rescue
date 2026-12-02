@@ -14,9 +14,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
 // Runs the three kinds of work from the brief on a pool of threads:
-//   a) processing several incoming reports
-//   b) calculating incident priorities
-//   c) searching teams for several pending incidents
+
+
 public class ConcurrentProcessor {
     public static final int THREADS = 4;
 
@@ -32,7 +31,7 @@ public class ConcurrentProcessor {
         this.verbose = verbose;
     }
 
-    // ---------- a) process incoming reports ----------
+    //a) process incoming reports
     public BatchResult processReports(List<Map<String, String>> reports) {
         long start = System.currentTimeMillis();
         List<RescueIncident> created = new ArrayList<>();
@@ -61,9 +60,10 @@ public class ConcurrentProcessor {
         return new BatchResult(created, failures, System.currentTimeMillis() - start);
     }
 
-    // ---------- b) calculate priorities ----------
+    //b) calculate priorities
     // the threads only calculate; this method applies the results afterwards,
     // so no two threads ever write to the same incident
+
     public int recalculatePriorities() {
         List<RescueIncident> incidents = manager.getIncidents();
         int updated = 0;
@@ -92,8 +92,9 @@ public class ConcurrentProcessor {
         return updated;
     }
 
-    // ---------- c) search teams for pending incidents ----------
+    //c) search teams for pending incidents
     // returns: incident ID -> suitable teams (an empty list means it stays Pending Assignment)
+
     public Map<String, List<RescueTeam>> searchTeamsForPendingIncidents() {
         List<RescueIncident> all = manager.getIncidentsSortedByPriority();
         List<RescueIncident> pending = new ArrayList<>();

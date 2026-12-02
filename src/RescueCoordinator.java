@@ -214,6 +214,7 @@ public class RescueCoordinator {
     }
 
     // Assign Rescue Team (includes Search Available Teams)
+
     private void handleAssignTeam() {
         List<RescueIncident> sorted = incidentManager.getIncidentsSortedByPriority();
         List<RescueIncident> pending = new ArrayList<>();
@@ -319,6 +320,7 @@ public class RescueCoordinator {
     }
 
     // Generate Rescue Report
+
     private void handleGenerateReport() {
         String report = incidentManager.generateRescueReport();
         System.out.println();
@@ -479,6 +481,7 @@ public class RescueCoordinator {
     }
 
     // at least one member name is required
+
     private List<String> readMembers() {
         while (true) {
             List<String> names = splitList(readLine("Team members (names, comma separated): "));
@@ -524,7 +527,7 @@ public class RescueCoordinator {
         }
     }
 
-    // ================= concurrency =================
+    //concurrency
 
     private void concurrentMenu() {
         boolean back = false;
@@ -548,7 +551,8 @@ public class RescueCoordinator {
         }
     }
 
-    // a) several reports arrive at the same time and are processed on separate threads
+    //several reports arrive at the same time and are processed on separate threads
+
     private void handleProcessBatch() {
         int count = readInt("How many incoming reports to simulate (1-30): ", 1, 30);
         System.out.println("Processing " + count + " reports on "
@@ -561,12 +565,11 @@ public class RescueCoordinator {
         for (int i = 0; i < result.getFailures().size(); i++) {
             System.out.println("  " + result.getFailures().get(i));
         }
-        System.out.println("Time taken: " + result.getElapsedMillis() + " ms. One at a time it would take about "
-                + (count * SIMULATED_WORK_MS) + " ms.");
+        System.out.println("Time taken: " + result.getElapsedMillis() + " ms.");
         saveData();
     }
 
-    // b) priorities are calculated on several threads
+    // priorities are calculated on several threads
     private void handleRecalculatePriorities() {
         System.out.println("Recalculating priorities...");
         int updated = processor.recalculatePriorities();
@@ -574,7 +577,7 @@ public class RescueCoordinator {
         saveData();
     }
 
-    // c) the team search for each pending incident runs on its own thread
+    //the team search for each pending incident runs on its own thread
     private void handleSearchPending() {
         System.out.println("Searching teams for pending incidents...");
         Map<String, List<RescueTeam>> results = processor.searchTeamsForPendingIncidents();
@@ -629,14 +632,19 @@ public class RescueCoordinator {
     // files
 
     // loads teams and incidents from the CSV files; the very first run
-    // (no team file yet) starts with the sample teams and creates the files
+
+
     private void loadData() {
         if (fileManager.fileExists(TEAMS_FILE)) {
             loadTeamsFromFile();
         } else {
             System.out.println("No team file found. Creating " + TEAMS_FILE + " with sample teams.");
             loadSampleData();
-            saveData();
+            try {
+                fileManager.saveTeams(TEAMS_FILE, incidentManager.getTeams());
+            } catch (FileOperationException e) {
+                System.out.println("Warning: the sample teams could not be saved. " + e.getMessage());
+            }
         }
         if (fileManager.fileExists(INCIDENTS_FILE)) {
             loadIncidentsFromFile();
@@ -685,7 +693,8 @@ public class RescueCoordinator {
     }
 
     // shows the rows that were skipped and keeps a backup copy of the file,
-    // because saving later will rewrite the file without those rows
+
+
     private void reportLoadProblems(String path) {
         List<String> warnings = fileManager.getWarnings();
         if (warnings.isEmpty()) {
@@ -713,7 +722,7 @@ public class RescueCoordinator {
     }
 
     // temporary sample data
-    // (only used on the very first run, to create data/teams.csv)
+
 
     // builds a team and registers it with the manager
     private RescueTeam makeTeam(String id, String name, int max, String[] members,
