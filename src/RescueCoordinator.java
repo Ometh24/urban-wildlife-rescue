@@ -697,17 +697,13 @@ public class RescueCoordinator {
 
     private void reportLoadProblems(String path) {
         List<String> warnings = fileManager.getWarnings();
+
         if (warnings.isEmpty()) {
             return;
         }
+
         for (int i = 0; i < warnings.size(); i++) {
             System.out.println("  Skipped row - " + warnings.get(i));
-        }
-        try {
-            fileManager.backupFile(path);
-            System.out.println("  A backup of the original was saved as " + path + ".bak");
-        } catch (FileOperationException e) {
-            System.out.println("  Could not make a backup: " + e.getMessage());
         }
     }
 
